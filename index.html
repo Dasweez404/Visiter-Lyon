@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visiter Lyon – carte interactive & optimiseur de trajet</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#faf7f2; --panel:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e1d8; --accent:#b45309; --accent-ink:#fff;
+  --musee:#c2410c; --patri:#7c3aed; --nature:#15803d; --gout:#be123c;
+  --walk:#2563eb; --bike:#16a34a; --tcl:#dc2626; --car:#6b7280;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14120f; --panel:#1e1b17; --ink:#f3efe7; --muted:#a39e92; --line:#37322b; --accent:#f59e0b; --accent-ink:#1a1100}
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:420px 1fr;height:100dvh}
+#side{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+#map{height:100%;width:100%;z-index:0}
+header{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0 0 2px}
+header p{margin:0;color:var(--muted);font-size:13px}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:10px;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs .badge{background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:0 7px;font-size:12px;margin-left:4px}
+.pane{display:none;flex:1;min-height:0;overflow:auto;padding:12px 16px 24px}
+.pane.on{display:block}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.chip .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px;flex:none}
+.chip small{display:block;color:var(--muted);font-size:11px}
+.chip.on{border-color:var(--c)}
+.chip:not(.on){opacity:.5}
+input[type=text],input[type=search]{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:8px;align-items:center}
+.btn{padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.poi{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.poi:hover{background:var(--bg)}
+.poi .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.poi .t{flex:1;min-width:0}
+.poi .t b{display:block;font-size:14px}
+.poi .t span{font-size:12px;color:var(--muted)}
+.poi .add{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;line-height:1;cursor:pointer;flex:none}
+.poi.sel .add{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+h3{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--bg)}
+.sugg{margin:6px 0 0;padding:0;list-style:none}
+.sugg li{padding:7px 9px;border:1px solid var(--line);border-radius:8px;margin-top:4px;cursor:pointer;font-size:13px;background:var(--panel)}
+.sugg li:hover{border-color:var(--accent)}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.stop{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.stop .n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.stop .n.s{background:#0f766e;color:#fff}
+.stop span.grow{flex:1;min-width:0}
+.stop small{color:var(--muted)}
+.x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:18px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.mode{border:2px solid var(--line);border-radius:12px;padding:9px 10px;background:var(--panel);cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.mode.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.mode .big{font-size:20px;font-weight:700;display:block}
+.mode .lbl{font-size:12px;color:var(--muted)}
+.mode .tag{display:inline-block;background:#16a34a;color:#fff;border-radius:6px;font-size:10px;padding:0 5px;margin-left:4px;vertical-align:middle}
+.leg{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:var(--panel)}
+.leg .h{font-weight:600;font-size:14px}
+.leg .d{font-size:12px;color:var(--muted)}
+.leg .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;text-align:center;font-size:13px}
+.leg .g div{border-radius:8px;padding:5px 2px;background:var(--bg)}
+.leg .g div.best{background:color-mix(in srgb,#16a34a 22%,transparent);font-weight:700}
+.leg .g em{display:block;font-style:normal;font-size:16px}
+.leg .tclinfo{font-size:12px;color:var(--muted);margin-top:6px}
+.visit{font-size:13px;color:var(--muted);text-align:center;margin:2px 0;padding:2px}
+.sum{font-size:13px}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.pin>span{transform:rotate(45deg);font-size:16px;line-height:1}
+.pin.sel{box-shadow:0 0 0 4px #fbbf24,0 2px 8px rgba(0,0,0,.5)}
+.num{position:absolute;top:-8px;right:-8px;background:#111;color:#fff;border-radius:99px;min-width:20px;height:20px;font-size:12px;font-weight:700;display:grid;place-items:center;transform:rotate(45deg);border:2px solid #fff}
+.startpin{background:#0f766e;color:#fff;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-size:17px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.leaflet-popup-content{margin:12px 14px}
+.pp b{font-size:15px}
+.pp p{margin:6px 0;font-size:13px}
+.pp .meta{color:#6b7280;font-size:12px}
+.pp button{margin-top:4px;padding:6px 10px;border-radius:8px;border:0;background:#b45309;color:#fff;font-weight:700;cursor:pointer}
+.pp button.rm{background:#6b7280}
+.pickmode #map{cursor:crosshair}
+@media (max-width:820px){
+  body{grid-template-columns:1fr;grid-template-rows:46dvh 54dvh}
+  #map{order:-1}
+  #side{border-right:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <h1>🦁 Visiter Lyon</h1>
+    <p>Choisissez vos lieux, indiquez votre adresse, on optimise le parcours.</p>
+  </header>
+  <nav class="tabs">
+    <button id="tab-lieux" class="on">📍 Lieux</button>
+    <button id="tab-trajet">🧭 Mon trajet <span class="badge" id="cnt">0</span></button>
+  </nav>
+
+  <section class="pane on" id="pane-lieux">
+    <div class="chips" id="chips"></div>
+    <div class="row" style="margin-bottom:8px">
+      <input type="search" id="q" placeholder="Rechercher un lieu…">
+      <button class="btn sm" id="all">Tout</button>
+      <button class="btn sm" id="none">Rien</button>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section class="pane" id="pane-trajet">
+    <h3 style="margin-top:0">1 · Point de départ</h3>
+    <div class="box">
+      <div class="row">
+        <input type="text" id="addr" placeholder="Votre adresse (ex. 12 rue de la République, Lyon)">
+        <button class="btn primary" id="geo">Chercher</button>
+      </div>
+      <ul class="sugg" id="sugg"></ul>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <button class="btn sm" id="loc">📡 Ma position</button>
+        <button class="btn sm" id="pick">🖱️ Cliquer sur la carte</button>
+        <button class="btn sm" id="clearstart">Effacer</button>
+      </div>
+      <p class="hint" id="starthint">Sans adresse, le parcours le plus court entre vos lieux est calculé librement.</p>
+      <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="loop"> Revenir au point de départ à la fin</label>
+    </div>
+
+    <h3>2 · Lieux sélectionnés</h3>
+    <div id="stops"><p class="hint">Aucun lieu. Ajoutez-en avec le bouton + dans l'onglet Lieux ou sur la carte.</p></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="opt" style="flex:1">⚡ Optimiser le trajet</button>
+      <button class="btn" id="clear">Vider</button>
+    </div>
+
+    <div id="result"></div>
+  </section>
+</aside>
+<div id="map"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+"use strict";
+/* ============================== DONNÉES ============================== */
+const CATS = {
+  musee : {l:'Musées',               e:'🏛️', c:'#c2410c'},
+  patri : {l:'Patrimoine & monuments',e:'⛪', c:'#7c3aed'},
+  nature: {l:'Nature & panoramas',    e:'🌳', c:'#15803d'},
+  gout  : {l:'Quartiers & gastronomie',e:'🍴', c:'#be123c'}
+};
+// id, nom, catégorie, [lat,lng], description, durée de visite conseillée (min)
+const P = [
+ // --- Musées
+ ['confluences','Musée des Confluences','musee',[45.7330,4.8181],'Musée de sciences et de sociétés dans un bâtiment de verre et d\'acier, à la pointe de la Presqu\'île.',150],
+ ['mba','Musée des Beaux-Arts','musee',[45.7678,4.8336],'L\'un des plus grands musées de France, installé dans l\'ancienne abbaye des Dames de Saint-Pierre.',120],
+ ['lumiere','Institut Lumière','musee',[45.7452,4.8685],'La maison des frères Lumière, berceau du cinéma, et le hangar où fut tourné le premier film.',90],
+ ['galloromain','Musée Lugdunum (gallo-romain)','musee',[45.7596,4.8214],'Musée semi-enterré dans la colline de Fourvière, à côté des théâtres antiques.',90],
+ ['tissus','Musée des Tissus et des Arts décoratifs','musee',[45.7527,4.8318],'Soieries lyonnaises et arts décoratifs dans deux hôtels particuliers.',90],
+ ['mac','Musée d\'Art Contemporain','musee',[45.7849,4.8553],'Art contemporain en bordure du parc de la Tête d\'Or, dans la Cité Internationale.',90],
+ ['gadagne','Musées Gadagne','musee',[45.7627,4.8272],'Histoire de Lyon et marionnettes (Guignol !) au cœur du Vieux Lyon.',90],
+ ['chrd','Centre d\'Histoire de la Résistance et de la Déportation','musee',[45.7464,4.8402],'Mémoire de la Seconde Guerre mondiale à Lyon, dans l\'ancienne École de santé militaire.',90],
+ ['imprimerie','Musée de l\'Imprimerie et de la Communication graphique','musee',[45.7655,4.8327],'Lyon, capitale de l\'imprimerie à la Renaissance, dans l\'hôtel de Villeroy.',60],
+ ['urbain','Musée Urbain Tony Garnier','musee',[45.7355,4.8688],'Quartier des États-Unis : une cité-musée avec plus de 25 fresques murales géantes.',60],
+ // --- Patrimoine
+ ['fourviere','Basilique Notre-Dame de Fourvière','patri',[45.7622,4.8228],'Symbole de Lyon au sommet de la colline, intérieur mosaïqué et vue sur toute la ville.',60],
+ ['antiques','Théâtres antiques de Fourvière','patri',[45.7599,4.8195],'Les plus anciens théâtres romains de France, toujours utilisés pour les Nuits de Fourvière.',45],
+ ['saintjean','Cathédrale Saint-Jean-Baptiste','patri',[45.7600,4.8270],'Cathédrale gothique et son horloge astronomique du XIVe siècle.',40],
+ ['bellecour','Place Bellecour','patri',[45.7578,4.8321],'L\'une des plus grandes places d\'Europe, avec la statue équestre de Louis XIV.',20],
+ ['terreaux','Place des Terreaux & Hôtel de Ville','patri',[45.7673,4.8340],'La fontaine de Bartholdi face à l\'Hôtel de Ville, à deux pas de l\'Opéra.',25],
+ ['traboules','Traboules du Vieux Lyon','patri',[45.7622,4.8268],'Passages couverts secrets entre les immeubles Renaissance, dont la Tour Rose.',60],
+ ['amphi','Amphithéâtre des Trois Gaules','patri',[45.7727,4.8302],'Vestiges de l\'amphithéâtre où furent martyrisés les chrétiens de Lugdunum en 177.',30],
+ ['opera','Opéra de Lyon','patri',[45.7677,4.8364],'Façade moderne signée Jean Nouvel coiffée d\'une voûte de verre.',20],
+ ['tour','Tour métallique de Fourvière','patri',[45.7617,4.8207],'Réplique réduite de la tour Eiffel, émetteur télé et point de repère de la colline.',15],
+ ['murcanuts','Mur des Canuts','patri',[45.7776,4.8270],'Fresque en trompe-l\'œil de 1 200 m² qui raconte la vie des Croix-Roussiens.',20],
+ ['ainay','Basilique Saint-Martin d\'Ainay','patri',[45.7523,4.8284],'Magnifique église romane du XIIe siècle, la plus ancienne de Lyon.',30],
+ ['hoteldieu','Grand Hôtel-Dieu','patri',[45.7581,4.8368],'Ancien hôpital du XIIe siècle reconverti en cité de la gastronomie, boutiques et hôtel.',45],
+ ['fresque','Fresque des Lyonnais','patri',[45.7698,4.8258],'Immense fresque quai Saint-Vincent avec 30 Lyonnais célèbres, de Bocuse à l\'abbé Pierre.',15],
+ ['saintnizier','Église Saint-Nizier','patri',[45.7646,4.8330],'Église gothique aux deux clochers dissymétriques, en plein cœur de la Presqu\'île.',20],
+ // --- Nature
+ ['teteor','Parc de la Tête d\'Or','nature',[45.7783,4.8559],'Plus grand parc urbain de France : lac, zoo gratuit, roseraie, grandes serres.',150],
+ ['rosamir','Jardin Rosa Mir','nature',[45.7741,4.8319],'Jardin d\'un maçon-artiste espagnol, mosaïques de galets et coquillages.',30],
+ ['rosaire','Jardin du Rosaire','nature',[45.7610,4.8240],'Chemin de croix paysager qui descend de Fourvière, calme et verdoyant.',30],
+ ['grosscaillou','Place du Gros Caillou','nature',[45.7788,4.8318],'Rocher erratique de la Croix-Rousse : panorama sur les Alpes par temps clair.',20],
+ ['berges','Berges du Rhône','nature',[45.7510,4.8400],'Promenade aménagée sur 5 km : péniches, terrasses, joggers et jeux d\'eau.',60],
+ ['barbe','Île Barbe','nature',[45.8116,4.8248],'Petite île de la Saône avec abbaye médiévale et ambiance village.',90],
+ ['gerland','Parc de Gerland','nature',[45.7262,4.8297],'Parc au bord du Rhône, grandes pelouses et pistes de promenade.',60],
+ ['blandan','Parc Sergent Blandan','nature',[45.7391,4.8628],'Ancien fort militaire reconverti en parc, avec ses douves et ses jeux.',45],
+ ['confluence','Pointe de la Confluence','nature',[45.7316,4.8174],'La rencontre du Rhône et de la Saône, esplanade et rives aménagées.',45],
+ ['stgeorges','Passerelle Saint-Georges (quais de Saône)','nature',[45.7570,4.8250],'Balade au bord de la Saône avec vue sur Fourvière et ses façades colorées.',30],
+ // --- Quartiers & gastronomie
+ ['halles','Halles de Lyon Paul Bocuse','gout',[45.7457,4.8512],'Temple de la gastronomie lyonnaise : charcuterie, quenelles, pralines et huîtres.',75],
+ ['vieuxlyon','Vieux Lyon – rue Saint-Jean','gout',[45.7632,4.8271],'Quartier Renaissance classé UNESCO, boutiques et bouchons lyonnais.',90],
+ ['mercière','Rue Mercière','gout',[45.7632,4.8334],'La rue des restaurants et bouchons de la Presqu\'île.',45],
+ ['bouchons','Rue des Marronniers (bouchons)','gout',[45.7582,4.8328],'Concentration de bouchons lyonnais traditionnels : andouillette, salade lyonnaise, cervelle de canut.',75],
+ ['croixrousse','Croix-Rousse & marché du boulevard','gout',[45.7761,4.8324],'Quartier des canuts, marché de producteurs (sauf le lundi) et ambiance village.',90],
+ ['pentes','Pentes de la Croix-Rousse','gout',[45.7700,4.8310],'Escaliers, traboules et ateliers d\'artistes entre Terreaux et Croix-Rousse.',60],
+ ['saintantoine','Marché Saint-Antoine (quai de Saône)','gout',[45.7630,4.8333],'Marché alimentaire historique le long de la Saône, tous les matins.',45],
+ ['republique','Rue de la République','gout',[45.7622,4.8352],'Grande artère commerçante piétonne de la Presqu\'île.',45],
+ ['sucriere','La Sucrière & Confluence','gout',[45.7402,4.8158],'Ancien entrepôt industriel reconverti en lieu d\'art, cafés et restos dans le quartier moderne.',60],
+ ['partdieu','Quartier Part-Dieu','gout',[45.7607,4.8590],'Quartier d\'affaires, gratte-ciels (Crayon, Incity) et grand centre commercial.',45]
+].map(a=>({id:a[0],n:a[1],c:a[2],ll:a[3],d:a[4],t:a[5]}));
+const byId = Object.fromEntries(P.map(p=>[p.id,p]));
+
+// Stations TCL (métro, funiculaire, quelques arrêts de tram) : nom, lat, lng, lignes. Positions approximatives.
+const ST = [
+ ['Perrache',45.7491,4.8265,'A T1'],['Ampère-Victor Hugo',45.7547,4.8296,'A'],['Bellecour',45.7573,4.8325,'A D'],
+ ['Cordeliers',45.7637,4.8357,'A'],['Hôtel de Ville',45.7679,4.8364,'A C'],['Foch',45.7708,4.8438,'A'],['Masséna',45.7692,4.8498,'A'],['Charpennes',45.7706,4.8632,'A B'],
+ ['Part-Dieu',45.7607,4.8590,'B T1'],['Brotteaux',45.7663,4.8595,'B'],['Place Guichard',45.7547,4.8497,'B'],['Saxe-Gambetta',45.7537,4.8451,'B D'],
+ ['Jean Macé',45.7457,4.8420,'B T1'],['Debourg',45.7306,4.8346,'B T1'],['Stade de Gerland',45.7233,4.8335,'B'],
+ ['Croix-Paquet',45.7714,4.8340,'C'],['Croix-Rousse',45.7743,4.8316,'C'],['Hénon',45.7790,4.8288,'C'],['Cuire',45.7842,4.8316,'C'],
+ ['Vieux Lyon',45.7600,4.8272,'D F1 F2'],['Fourvière (funiculaire)',45.7618,4.8232,'F1'],['Minimes (funiculaire)',45.7578,4.8168,'F2'],
+ ['Guillotière',45.7556,4.8415,'D'],['Garibaldi',45.7512,4.8512,'D'],['Monplaisir-Lumière',45.7449,4.8675,'D'],['Grange Blanche',45.7425,4.8786,'D'],
+ ['Gorge de Loup',45.7670,4.8049,'D'],['Gare de Vaise',45.7800,4.8043,'D'],
+ ['Hôtel de Région - Montrochet',45.7425,4.8172,'T1'],['Cité Internationale',45.7847,4.8537,'T1'],['Sans Souci',45.7505,4.8590,'D']
+].map(s=>({n:s[0],ll:[s[1],s[2]],ln:s[3].split(' ')}));
+
+const MODES = {
+  walk:{e:'🚶',l:'Marche',c:'#2563eb'},
+  bike:{e:'🚲',l:'Vélo / Vélo\'v',c:'#16a34a'},
+  tcl :{e:'🚇',l:'TCL (métro, tram, bus)',c:'#dc2626'},
+  car :{e:'🚗',l:'Voiture / taxi',c:'#6b7280'},
+  mix :{e:'✨',l:'Mixte optimal',c:'#b45309'}
+};
+const OSRM = {walk:'routed-foot/route/v1/foot', bike:'routed-bike/route/v1/bike', car:'routed-car/route/v1/driving'};
+const GMODE = {walk:'walking',bike:'bicycling',tcl:'transit',car:'driving',mix:'transit'};
+
+/* ============================== OUTILS ============================== */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hav(a,b){
+  const R=6371,r=x=>x*Math.PI/180,dLa=r(b[0]-a[0]),dLo=r(b[1]-a[1]);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function fmt(m){
+  m=Math.round(m);
+  if(m<60) return m+' min';
+  const h=Math.floor(m/60), r=m%60;
+  return h+' h'+(r?String(r).padStart(2,'0'):'');
+}
+function fmtKm(k){return k<1?Math.round(k*1000)+' m':k.toFixed(1).replace('.',',')+' km';}
+const store = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ============================== ÉTAT ============================== */
+let sel = store.get('lyon.sel',[]).filter(id=>byId[id]);
+let start = store.get('lyon.start',null);     // {ll:[lat,lng], label}
+let loopBack = store.get('lyon.loop',false);
+let active = new Set(Object.keys(CATS));
+let order = null;      // ids optimisés
+let plan = null;       // {nodes, legs, osrm}
+let activeMode = 'mix';
+
+/* ============================== CARTE ============================== */
+const map = L.map('map',{zoomControl:true}).setView([45.7625,4.8357],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+const markers = {};
+const routeLayer = L.layerGroup().addTo(map);
+let startMarker = null;
+
+function iconFor(p){
+  const isSel = sel.includes(p.id);
+  const idx = order ? order.indexOf(p.id) : -1;
+  const num = idx>=0 ? `<div class="num">${idx+1}</div>` : '';
+  return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,34],popupAnchor:[0,-30],
+    html:`<div class="pin ${isSel?'sel':''}" style="background:${CATS[p.c].c}"><span>${CATS[p.c].e}</span>${num}</div>`});
+}
+function popupHtml(p){
+  const s=sel.includes(p.id);
+  return `<div class="pp"><b>${esc(p.n)}</b><div class="meta">${CATS[p.c].e} ${CATS[p.c].l} · visite ≈ ${fmt(p.t)}</div><p>${esc(p.d)}</p>
+  <button class="${s?'rm':''}" onclick="toggle('${p.id}')">${s?'✓ Retirer du trajet':'＋ Ajouter au trajet'}</button></div>`;
+}
+P.forEach(p=>{
+  const m=L.marker(p.ll,{icon:iconFor(p),title:p.n,riseOnHover:true}).bindPopup(()=>popupHtml(p));
+  markers[p.id]=m;
+});
+function refreshMarkers(){
+  P.forEach(p=>{
+    const m=markers[p.id];
+    m.setIcon(iconFor(p));
+    const show = active.has(p.c) || sel.includes(p.id);
+    if(show && !map.hasLayer(m)) m.addTo(map);
+    if(!show && map.hasLayer(m)) map.removeLayer(m);
+    if(m.isPopupOpen()) m.setPopupContent(popupHtml(p));
+  });
+}
+function drawStart(){
+  if(startMarker){map.removeLayer(startMarker);startMarker=null;}
+  if(start){
+    startMarker=L.marker(start.ll,{icon:L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:'<div class="startpin">🏠</div>'}),zIndexOffset:1000})
+      .addTo(map).bindPopup('<b>Départ</b><br>'+esc(start.label));
+  }
+}
+
+/* ============================== ONGLET LIEUX ============================== */
+function renderChips(){
+  $('#chips').innerHTML = Object.entries(CATS).map(([k,c])=>{
+    const n=P.filter(p=>p.c===k).length;
+    return `<button class="chip ${active.has(k)?'on':''}" data-c="${k}" style="--c:${c.c}">
+      <span class="dot" style="background:${c.c}">${c.e}</span><span>${c.l}<small>${n} lieux</small></span></button>`;
+  }).join('');
+  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.c; active.has(k)?active.delete(k):active.add(k);
+    renderChips(); renderList(); refreshMarkers();
+  });
+}
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase();
+  const items=P.filter(p=>active.has(p.c)&&(!q||p.n.toLowerCase().includes(q)||p.d.toLowerCase().includes(q)));
+  $('#list').innerHTML = items.length ? items.map(p=>`
+    <div class="poi ${sel.includes(p.id)?'sel':''}" data-id="${p.id}">
+      <span class="dot" style="background:${CATS[p.c].c}">${CATS[p.c].e}</span>
+      <div class="t"><b>${esc(p.n)}</b><span>${CATS[p.c].l} · ≈ ${fmt(p.t)}</span></div>
+      <button class="add" title="Ajouter / retirer" data-add="${p.id}">${sel.includes(p.id)?'✓':'+'}</button>
+    </div>`).join('') : '<p class="hint">Aucun résultat.</p>';
+  document.querySelectorAll('.poi').forEach(el=>el.onclick=e=>{
+    const id=el.dataset.id;
+    if(e.target.dataset.add){toggle(id);return;}
+    const p=byId[id]; if(!map.hasLayer(markers[id])) markers[id].addTo(map);
+    map.flyTo(p.ll,16,{duration:.8}); markers[id].openPopup();
+    if(innerWidth<=820) window.scrollTo(0,0);
+  });
+}
+$('#q').oninput=renderList;
+$('#all').onclick=()=>{active=new Set(Object.keys(CATS));renderChips();renderList();refreshMarkers();};
+$('#none').onclick=()=>{active=new Set();renderChips();renderList();refreshMarkers();};
+
+/* ============================== SÉLECTION ============================== */
+function toggle(id){
+  const i=sel.indexOf(id);
+  i>=0?sel.splice(i,1):sel.push(id);
+  invalidate(); persist(); renderAll();
+}
+window.toggle=toggle;
+function persist(){store.set('lyon.sel',sel);store.set('lyon.start',start);store.set('lyon.loop',loopBack);}
+function invalidate(){order=null;plan=null;routeLayer.clearLayers();}
+function renderStops(){
+  $('#cnt').textContent=sel.length;
+  const total=sel.reduce((a,id)=>a+byId[id].t,0);
+  let h='';
+  if(start) h+=`<div class="stop"><span class="n s">🏠</span><span class="grow">${esc(start.label)}<br><small>Départ</small></span></div>`;
+  h+=(order||sel).map((id,i)=>`<div class="stop"><span class="n">${i+1}</span><span class="grow">${esc(byId[id].n)}<br><small>${CATS[byId[id].c].e} visite ≈ ${fmt(byId[id].t)}</small></span><button class="x" data-rm="${id}" title="Retirer">×</button></div>`).join('');
+  if(!sel.length) h+='<p class="hint">Aucun lieu. Ajoutez-en avec le bouton + dans l\'onglet Lieux ou sur la carte.</p>';
+  else h+=`<p class="hint">${sel.length} lieu${sel.length>1?'x':''} · temps de visite cumulé ≈ ${fmt(total)}</p>`;
+  $('#stops').innerHTML=h;
+  document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>toggle(b.dataset.rm));
+  $('#opt').disabled = sel.length<(start?1:2);
+}
+function renderAll(){renderList();renderStops();refreshMarkers();renderResult();}
+
+$('#clear').onclick=()=>{sel=[];invalidate();persist();renderAll();};
+
+/* ============================== ADRESSE ============================== */
+function setStart(ll,label){
+  start={ll,label}; $('#addr').value=label; $('#sugg').innerHTML='';
+  $('#starthint').textContent='Départ défini ✔'; invalidate(); persist(); drawStart(); renderAll();
+  map.flyTo(ll,Math.max(map.getZoom(),14),{duration:.6});
+}
+async function geocode(){
+  const q=$('#addr').value.trim(); if(!q) return;
+  $('#sugg').innerHTML='<li>Recherche…</li>';
+  try{
+    const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&countrycodes=fr&viewbox=4.70,45.88,5.02,45.62&q='+encodeURIComponent(/lyon|villeurbanne/i.test(q)?q:q+', Lyon');
+    const r=await fetch(url); const j=await r.json();
+    $('#sugg').innerHTML = j.length ? j.map((x,i)=>`<li data-i="${i}">${esc(x.display_name)}</li>`).join('') : '<li>Aucune adresse trouvée.</li>';
+    document.querySelectorAll('#sugg li[data-i]').forEach(li=>li.onclick=()=>{
+      const x=j[li.dataset.i]; setStart([+x.lat,+x.lon],x.display_name.split(',').slice(0,3).join(','));
+    });
+  }catch(e){ $('#sugg').innerHTML='<li>Service d\'adresse indisponible. Utilisez « Cliquer sur la carte ».</li>'; }
+}
+$('#geo').onclick=geocode;
+$('#addr').onkeydown=e=>{if(e.key==='Enter')geocode();};
+$('#loc').onclick=()=>{
+  if(!navigator.geolocation){alert('Géolocalisation indisponible.');return;}
+  navigator.geolocation.getCurrentPosition(p=>setStart([p.coords.latitude,p.coords.longitude],'Ma position'),()=>alert('Position refusée ou indisponible.'),{timeout:10000});
+};
+$('#pick').onclick=()=>{document.body.classList.add('pickmode');$('#starthint').textContent='Cliquez sur la carte pour placer votre point de départ…';};
+map.on('click',e=>{
+  if(!document.body.classList.contains('pickmode')) return;
+  document.body.classList.remove('pickmode');
+  setStart([e.latlng.lat,e.latlng.lng],'Point choisi sur la carte ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')');
+});
+$('#clearstart').onclick=()=>{start=null;$('#addr').value='';$('#sugg').innerHTML='';$('#starthint').textContent='Sans adresse, le parcours le plus court entre vos lieux est calculé librement.';invalidate();persist();drawStart();renderAll();};
+$('#loop').checked=loopBack;
+$('#loop').onchange=e=>{loopBack=e.target.checked;invalidate();persist();renderAll();};
+
+/* ============================== OPTIMISATION (TSP) ============================== */
+function solve(ids,startLL,loop){
+  const n=ids.length, pts=ids.map(id=>byId[id].ll);
+  const D=(a,b)=>hav(a,b);
+  const cost=perm=>{ // perm: indices
+    let c=0, prev=startLL||null;
+    for(const i of perm){ if(prev) c+=D(prev,pts[i]); prev=pts[i]; }
+    if(loop&&startLL) c+=D(prev,startLL);
+    return c;
+  };
+  let best=null,bc=Infinity;
+  if(n<=8){
+    const a=[...Array(n).keys()];
+    (function rec(k){
+      if(k===n){const c=cost(a); if(c<bc){bc=c;best=a.slice();} return;}
+      for(let i=k;i<n;i++){[a[k],a[i]]=[a[i],a[k]];rec(k+1);[a[k],a[i]]=[a[i],a[k]];}
+    })(0);
+  }else{
+    const starts=startLL?[null]:[...Array(n).keys()];
+    for(const s of starts){
+      // plus proche voisin
+      const left=new Set([...Array(n).keys()]); let perm=[]; let cur;
+      if(s===null){ cur=[...left].sort((i,j)=>D(startLL,pts[i])-D(startLL,pts[j]))[0]; } else cur=s;
+      perm.push(cur); left.delete(cur);
+      while(left.size){ let b=-1,bd=Infinity; for(const j of left){const d=D(pts[cur],pts[j]); if(d<bd){bd=d;b=j;}} perm.push(b);left.delete(b);cur=b; }
+      // 2-opt + or-opt simple
+      let improved=true, c0=cost(perm);
+      while(improved){
+        improved=false;
+        for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){
+          const p2=perm.slice(0,i).concat(perm.slice(i,j+1).reverse(),perm.slice(j+1));
+          const c=cost(p2); if(c<c0-1e-9){perm=p2;c0=c;improved=true;}
+        }
+        for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+          if(i===j)continue; const p2=perm.slice(); const [x]=p2.splice(i,1); p2.splice(j,0,x);
+          const c=cost(p2); if(c<c0-1e-9){perm=p2;c0=c;improved=true;}
+        }
+      }
+      if(c0<bc){bc=c0;best=perm;}
+    }
+  }
+  return best.map(i=>ids[i]);
+}
+
+/* ============================== TEMPS DE TRAJET ============================== */
+const SPEED={walk:4.8,bike:15,car:22}, DETOUR={walk:1.25,bike:1.3,car:1.4,tcl:1.2};
+const OVER={bike:3,car:8}; // déverrouillage/rangement vélo, recherche de stationnement
+function nearestSt(ll,k=3){return ST.map(s=>({s,d:hav(ll,s.ll)})).sort((a,b)=>a.d-b.d).slice(0,k);}
+function estLeg(a,b){
+  const km=hav(a,b);
+  const walk=km*DETOUR.walk/SPEED.walk*60;
+  const bike=km*DETOUR.bike/SPEED.bike*60+OVER.bike;
+  const car =km*DETOUR.car /SPEED.car *60+OVER.car;
+  let tcl={min:walk,desc:'À pied (trajet court)'};
+  if(walk>8){
+    let bm=Infinity,bd='';
+    for(const A of nearestSt(a))for(const B of nearestSt(b)){
+      if(A.s===B.s) continue;
+      const shared=A.s.ln.filter(l=>B.s.ln.includes(l));
+      const ride=hav(A.s.ll,B.s.ll)*DETOUR.tcl/24*60+2;
+      const m=A.d*1.25/SPEED.walk*60 + 5 + ride + (shared.length?0:6) + B.d*1.25/SPEED.walk*60;
+      if(m<bm){bm=m;bd=`${A.s.n} → ${B.s.n} (${shared.length?'ligne '+shared[0]:'avec correspondance'})`;}
+    }
+    if(bm<walk) tcl={min:bm,desc:bd}; else tcl={min:walk,desc:'À pied (plus rapide)'};
+  }
+  return {km,walk,bike,tcl:tcl.min,tclDesc:tcl.desc,car};
+}
+function bestMix(l){ // marche, vélo, TCL
+  return ['walk','bike','tcl'].reduce((b,m)=>l[m]<l[b]?m:b,'walk');
+}
+
+/* ============================== OPTIMISER ============================== */
+$('#opt').onclick=async()=>{
+  if(!sel.length) return;
+  order = solve(sel,start?start.ll:null,loopBack);
+  const nodes=[]; // {ll,label,id?}
+  if(start) nodes.push({ll:start.ll,label:'Départ : '+start.label,home:true});
+  order.forEach(id=>nodes.push({ll:byId[id].ll,label:byId[id].n,id}));
+  if(loopBack&&start) nodes.push({ll:start.ll,label:'Retour : '+start.label,home:true});
+  const legs=[];
+  for(let i=0;i<nodes.length-1;i++) legs.push({...estLeg(nodes[i].ll,nodes[i+1].ll),from:nodes[i],to:nodes[i+1],real:{},geom:{}});
+  plan={nodes,legs,osrmDone:false};
+  activeMode='mix';
+  renderAll(); drawRoute();
+  const b=L.latLngBounds(nodes.map(n=>n.ll)); map.fitBounds(b.pad(.2));
+  if(innerWidth<=820) window.scrollTo(0,0);
+  fetchReal(plan);
+};
+
+async function fetchReal(pl){
+  if(pl.nodes.length<2) return;
+  const coords=pl.nodes.map(n=>n.ll[1].toFixed(5)+','+n.ll[0].toFixed(5)).join(';');
+  await Promise.all(Object.keys(OSRM).map(async m=>{
+    try{
+      const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),15000);
+      const r=await fetch(`https://routing.openstreetmap.de/${OSRM[m]}/${coords}?overview=false&steps=true&geometries=geojson`,{signal:ctrl.signal});
+      clearTimeout(to);
+      const j=await r.json(); if(j.code!=='Ok') return;
+      j.routes[0].legs.forEach((leg,i)=>{
+        const L_=pl.legs[i]; if(!L_) return;
+        L_.real[m]=true;
+        const sec=leg.duration;
+        if(m==='walk') L_.walk=sec/60;
+        if(m==='bike') L_.bike=sec/60+OVER.bike;
+        if(m==='car')  L_.car =sec/60*1.35+OVER.car; // + circulation urbaine
+        L_.geom[m]=leg.steps.flatMap(s=>s.geometry.coordinates.map(c=>[c[1],c[0]]));
+        if(m==='walk') L_.km=leg.distance/1000;
+      });
+    }catch(e){}
+  }));
+  if(plan===pl){pl.osrmDone=true; renderResult(); drawRoute();}
+}
+
+/* ============================== AFFICHAGE RÉSULTAT ============================== */
+function totals(){
+  const T={walk:0,bike:0,tcl:0,car:0,mix:0};
+  plan.legs.forEach(l=>{T.walk+=l.walk;T.bike+=l.bike;T.tcl+=l.tcl;T.car+=l.car;T.mix+=l[bestMix(l)];});
+  return T;
+}
+function renderResult(){
+  const el=$('#result');
+  if(!plan){el.innerHTML='';return;}
+  const T=totals(), visit=order.reduce((a,id)=>a+byId[id].t,0), km=plan.legs.reduce((a,l)=>a+l.km,0);
+  const bestSingle=['walk','bike','tcl','car'].reduce((b,m)=>T[m]<T[b]?m:b,'walk');
+  let h=`<h3>3 · Résultat</h3>
+  <p class="sum">Parcours optimisé : <b>${order.length} lieux</b> · ≈ <b>${fmtKm(km)}</b> à parcourir · visites ≈ <b>${fmt(visit)}</b></p>
+  <div class="modes">`;
+  for(const m of ['mix','walk','bike','tcl','car']){
+    h+=`<button class="mode ${activeMode===m?'on':''}" data-m="${m}">
+      <span class="lbl">${MODES[m].e} ${MODES[m].l}${(m===bestSingle)?'<span class="tag">+ rapide</span>':''}</span>
+      <span class="big">${fmt(T[m]+visit)}</span>
+      <span class="lbl">dont ${fmt(T[m])} de déplacement</span></button>`;
+  }
+  h+=`</div><p class="hint">${plan.osrmDone?'Temps de marche, vélo et voiture calculés sur le réseau routier réel (OpenStreetMap).':'Estimation en cours de précision sur le réseau routier réel…'} TCL = estimation (temps d'accès aux stations, attente ≈ 5 min, trajet). Voiture : hors embouteillages exceptionnels, recherche de stationnement incluse.</p>`;
+  plan.legs.forEach((l,i)=>{
+    const b=bestMix(l);
+    h+=`<div class="leg"><div class="h">${i+1}. ${esc(l.from.label)} → ${esc(l.to.label)}</div>
+      <div class="d">${fmtKm(l.km)} à vol d'oiseau pondéré</div>
+      <div class="g">`+['walk','bike','tcl','car'].map(m=>`<div class="${m===b?'best':''}">${MODES[m].e}<em>${fmt(l[m])}</em></div>`).join('')+`</div>
+      <div class="tclinfo">🚇 ${esc(l.tclDesc)}</div></div>`;
+    if(l.to.id) h+=`<div class="visit">🕒 Visite de ${esc(l.to.label)} ≈ ${fmt(byId[l.to.id].t)}</div>`;
+  });
+  h+=`<div class="row" style="margin-top:10px"><button class="btn" id="gmaps">↗ Ouvrir dans Google Maps (${MODES[activeMode].l})</button></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{activeMode=b.dataset.m;renderResult();drawRoute();});
+  $('#gmaps').onclick=openGmaps;
+}
+function openGmaps(){
+  const ll=plan.nodes.map(n=>n.ll[0].toFixed(5)+','+n.ll[1].toFixed(5));
+  const o=ll[0], d=ll[ll.length-1], wp=ll.slice(1,-1).slice(0,9).join('|');
+  let u='https://www.google.com/maps/dir/?api=1&origin='+o+'&destination='+d+'&travelmode='+GMODE[activeMode];
+  if(wp) u+='&waypoints='+encodeURIComponent(wp);
+  window.open(u,'_blank','noopener');
+}
+function drawRoute(){
+  routeLayer.clearLayers();
+  if(!plan) return;
+  plan.legs.forEach(l=>{
+    const m=activeMode==='mix'?bestMix(l):activeMode;
+    const g=l.geom[m];
+    const col=MODES[m].c;
+    if(g&&g.length) L.polyline(g,{color:col,weight:5,opacity:.85}).addTo(routeLayer);
+    else L.polyline([l.from.ll,l.to.ll],{color:col,weight:4,opacity:.8,dashArray:'8 8'}).addTo(routeLayer);
+  });
+}
+
+/* ============================== ONGLETS & INIT ============================== */
+function tab(t){
+  $('#tab-lieux').classList.toggle('on',t==='lieux');$('#tab-trajet').classList.toggle('on',t==='trajet');
+  $('#pane-lieux').classList.toggle('on',t==='lieux');$('#pane-trajet').classList.toggle('on',t==='trajet');
+}
+$('#tab-lieux').onclick=()=>tab('lieux');
+$('#tab-trajet').onclick=()=>tab('trajet');
+
+if(start) $('#addr').value=start.label;
+drawStart(); renderChips(); renderAll();
+</script>
+</body>
+</html>
