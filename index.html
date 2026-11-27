@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visiter Lyon – carte interactive & optimiseur de trajet</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css">
 <style>
 :root{
   --bg:#faf7f2; --panel:#ffffff; --ink:#1f2937; --muted:#6b7280; --line:#e5e1d8; --accent:#b45309; --accent-ink:#fff;
@@ -88,6 +90,13 @@ h3{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04e
 .pp button{margin-top:4px;padding:6px 10px;border-radius:8px;border:0;background:#b45309;color:#fff;font-weight:700;cursor:pointer}
 .pp button.rm{background:#6b7280}
 .pickmode #map{cursor:crosshair}
+.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:rgba(180,83,9,.3)}
+.marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background:#b45309;color:#fff;font-weight:700}
+.pp{width:260px}
+.pp .ppimg{display:block;width:100%;height:140px;object-fit:cover;border-radius:8px;margin:8px 0 2px;background:#e5e1d8}
+.pp .links{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 2px;font-size:13px}
+.pp .links a{color:#b45309;font-weight:600;text-decoration:none}
+.pp .links a:hover{text-decoration:underline}
 .small .pin{transform:rotate(-45deg) scale(.75)}
 .tiny .pin{transform:rotate(-45deg) scale(.55)}
 .leaflet-control-layers{font:13px system-ui,sans-serif;border-radius:10px}
@@ -149,6 +158,7 @@ h3{margin:16px 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.04e
 <div id="map"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.js"></script>
 <script>
 "use strict";
 /* ============================== DONNÉES ============================== */
@@ -207,9 +217,34 @@ const P = [
  ['saintantoine','Marché Saint-Antoine (quai de Saône)','gout',[45.7630,4.8333],'Marché alimentaire historique le long de la Saône, tous les matins.',45],
  ['republique','Rue de la République','gout',[45.7622,4.8352],'Grande artère commerçante piétonne de la Presqu\'île.',45],
  ['sucriere','La Sucrière & Confluence','gout',[45.7402,4.8158],'Ancien entrepôt industriel reconverti en lieu d\'art, cafés et restos dans le quartier moderne.',60],
- ['partdieu','Quartier Part-Dieu','gout',[45.7607,4.8590],'Quartier d\'affaires, gratte-ciels (Crayon, Incity) et grand centre commercial.',45]
+ ['partdieu','Quartier Part-Dieu','gout',[45.7607,4.8590],'Quartier d\'affaires, gratte-ciels (Crayon, Incity) et grand centre commercial.',45],
+ // --- Ajouts
+ ['malartre','Musée Henri Malartre (automobiles)','musee',[45.8449,4.8345],'Voitures, motos et vélos anciens dans un château de Rochetaillée-sur-Saône.',90],
+ ['maisoncanuts','Maison des Canuts','musee',[45.7749,4.8283],'Métiers à tisser et démonstrations : la mémoire des ouvriers de la soie.',60],
+ ['justice','Palais de Justice (les 24 colonnes)','patri',[45.7607,4.8262],'Imposant palais néoclassique sur la Saône, relié à la rive par une passerelle.',20],
+ ['jacobins','Place des Jacobins','patri',[45.7634,4.8350],'Fontaine monumentale dédiée aux grands artistes lyonnais, entre Bellecour et République.',15],
+ ['saintpaul','Église Saint-Paul','patri',[45.7653,4.8267],'Église romane et gothique au clocher-lanterne, près de la gare Saint-Paul.',20],
+ ['saintgeorges_eg','Église Saint-Georges','patri',[45.7568,4.8248],'Église néogothique sur les quais de Saône, au pied de Fourvière.',15],
+ ['incity','Tours Incity & Crayon','patri',[45.7602,4.8548],'Gratte-ciel de la Part-Dieu : l\'architecture moderne de Lyon.',15],
+ ['celestins','Théâtre des Célestins','patri',[45.7596,4.8337],'Magnifique théâtre à l\'italienne du XIXe siècle, place des Célestins.',20],
+ ['bourse','Palais de la Bourse','patri',[45.7650,4.8361],'Palais du Commerce de style Second Empire, sur la rue de la République.',15],
+ ['halletg','Halle Tony Garnier','patri',[45.7298,4.8294],'Ancien abattoir devenu grande halle de spectacles, à Gerland.',20],
+ ['loyasse','Cimetière de Loyasse','patri',[45.7690,4.8098],'Cimetière de la colline de Fourvière, calme et panoramique sur la ville.',40],
+ ['subsistances','Les Subsistances','patri',[45.7710,4.8258],'Ancienne caserne devenue lieu de création artistique, quai Saint-Vincent.',30],
+ ['chartreux','Jardin des Chartreux','nature',[45.7728,4.8278],'Jardin avec vue panoramique sur la Presqu\'île et Fourvière.',20],
+ ['cerisaie','Parc de la Cerisaie','nature',[45.7762,4.8275],'Petit parc sur les pentes de la Croix-Rousse, belle vue sur la Saône.',20],
+ ['grandlarge','Lac du Grand Large (Miribel-Jonage)','nature',[45.8040,4.9220],'Base de loisirs : baignade, voile, vélo et pique-nique à 15 min du centre.',150],
+ ['feyssine','Parc de la Feyssine','nature',[45.7881,4.8827],'Parc au bord du Rhône à Villeurbanne, boisé et peu fréquenté.',45],
+ ['jardinplantes','Jardin des Plantes (Pentes)','nature',[45.7692,4.8329],'Jardin à flanc de colline, ancien amphithéâtre romain et vue sur la ville.',30],
+ ['esplanade','Esplanade de Fourvière (panorama)','nature',[45.7619,4.8217],'Table d\'orientation et vue à 360° sur Lyon, les Monts d\'Or et les Alpes.',20],
+ ['sathonay','Place Sathonay','gout',[45.7724,4.8343],'Place ombragée aux terrasses animées, entre Terreaux et Croix-Rousse.',45],
+ ['guillotiere','Quartier de la Guillotière','gout',[45.7545,4.8420],'Quartier cosmopolite et populaire : épices, restos du monde et vie nocturne.',60],
+ ['gratteciel','Gratte-Ciel de Villeurbanne','gout',[45.7710,4.8803],'Cité Art déco des années 1930, cafés, marché et théâtre.',60],
+ ['ainay_q','Quartier Ainay & rue Auguste Comte','gout',[45.7538,4.8315],'Quartier chic et calme : antiquaires, galeries et belles façades.',60]
 ].map(a=>({id:a[0],n:a[1],c:a[2],ll:a[3],d:a[4],t:a[5]}));
+const W={confluences:'Musée des Confluences',mba:'Musée des Beaux-Arts de Lyon',lumiere:'Institut Lumière',fourviere:'Basilique Notre-Dame de Fourvière',antiques:'Théâtres romains de Fourvière',saintjean:'Cathédrale Saint-Jean de Lyon',bellecour:'Place Bellecour',terreaux:'Place des Terreaux',opera:'Opéra de Lyon',tour:'Tour métallique de Fourvière',teteor:'Parc de la Tête d\'Or',halles:'Halles de Lyon-Paul Bocuse',ainay:'Basilique d\'Ainay',hoteldieu:'Grand Hôtel-Dieu de Lyon',murcanuts:'Mur des Canuts',gadagne:'Musées Gadagne',sucriere:'La Sucrière',barbe:'Île Barbe',celestins:'Théâtre des Célestins',halletg:'Halle Tony Garnier'};
 const byId = Object.fromEntries(P.map(p=>[p.id,p]));
+for(const k in W) if(byId[k]) byId[k].w=W[k];
 
 // Stations TCL (métro, funiculaire, quelques arrêts de tram) : nom, lat, lng, lignes. Positions approximatives.
 const ST = [
@@ -264,15 +299,15 @@ let plan = null;       // {nodes, legs, osrm}
 let activeMode = 'mix';
 
 /* ============================== CARTE ============================== */
-const map = L.map('map',{zoomControl:true}).setView([45.7625,4.8357],13);
+const map = L.map('map',{zoomControl:true,maxZoom:21}).setView([45.7625,4.8357],13);
 const OSMA='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', ESRIA='Tuiles © Esri — contributeurs OpenStreetMap';
-const esri=(svc,max)=>L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`,{maxZoom:max,maxNativeZoom:max,attribution:ESRIA});
+const esri=(svc,max)=>L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`,{maxZoom:21,maxNativeZoom:max,attribution:ESRIA});
 const BASES={
   '🤍 Épurée (gris clair)':esri('Canvas/World_Light_Gray_Base',16),
   '🧭 Rues (colorée douce)':esri('World_Street_Map',19),
   '🌙 Sombre':esri('Canvas/World_Dark_Gray_Base',16),
-  '🗺️ OpenStreetMap classique':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSMA}),
-  '⛰️ Relief':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:OSMA+' © OpenTopoMap'}),
+  '🗺️ OpenStreetMap classique':L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19,attribution:OSMA}),
+  '⛰️ Relief':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:17,attribution:OSMA+' © OpenTopoMap'}),
   '🛰️ Satellite':esri('World_Imagery',19)
 };
 const defStyle=Object.keys(BASES)[matchMedia('(prefers-color-scheme: dark)').matches?2:0];
@@ -283,6 +318,7 @@ map.on('baselayerchange',e=>store.set('lyon.style',e.name));
 function sizeClass(){const z=map.getZoom();const c=map.getContainer();c.classList.toggle('small',z<14);c.classList.toggle('tiny',z<12);}
 map.on('zoomend',sizeClass); sizeClass();
 const markers = {};
+const cluster = L.markerClusterGroup({maxClusterRadius:45,disableClusteringAtZoom:16,showCoverageOnHover:false,spiderfyOnMaxZoom:true}).addTo(map);
 const routeLayer = L.layerGroup().addTo(map);
 let startMarker = null;
 
@@ -293,13 +329,42 @@ function iconFor(p){
   return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,34],popupAnchor:[0,-30],
     html:`<div class="pin ${isSel?'sel':''}" style="background:${CATS[p.c].c}"><span>${CATS[p.c].e}</span>${num}</div>`});
 }
+const WIKI={}, LOADING=new Set();
+async function jget(u,n=2){try{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return await r.json();}catch(e){if(n>0){await new Promise(r=>setTimeout(r,600));return jget(u,n-1);}throw e;}}
+async function loadInfo(p){
+  if(p.id in WIKI) return WIKI[p.id];
+  let info=null;
+  try{
+    const SUM='https://fr.wikipedia.org/api/rest_v1/page/summary/';
+    let sum=null;
+    if(p.w){try{sum=await jget(SUM+encodeURIComponent(p.w.replace(/ /g,'_')));}catch(e){}}
+    if(!sum){
+      const r=await jget('https://fr.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(p.n+' Lyon'));
+      const t=r.query.search[0]&&r.query.search[0].title;
+      if(t) sum=await jget(SUM+encodeURIComponent(t.replace(/ /g,'_')));
+    }
+    if(sum&&sum.type!=='disambiguation'){
+      info={img:sum.thumbnail&&sum.thumbnail.source,wiki:sum.content_urls&&sum.content_urls.desktop&&sum.content_urls.desktop.page,site:null};
+      if(sum.wikibase_item){try{
+        const c=await jget('https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&property=P856&entity='+sum.wikibase_item);
+        const v=c.claims&&c.claims.P856&&c.claims.P856[0].mainsnak.datavalue.value; if(typeof v==='string'&&/^https?:/.test(v)) info.site=v;
+      }catch(e){}}
+    }
+    WIKI[p.id]=info;
+  }catch(e){return null;}
+  return info;
+}
 function popupHtml(p){
-  const s=sel.includes(p.id);
-  return `<div class="pp"><b>${esc(p.n)}</b><div class="meta">${CATS[p.c].e} ${CATS[p.c].l} · visite ≈ ${fmt(p.t)}</div><p>${esc(p.d)}</p>
+  const s=sel.includes(p.id), i=WIKI[p.id];
+  const media=(i===undefined&&LOADING.has(p.id))?'<div class="meta" style="margin-top:6px">⏳ Chargement de l\'image…</div>':
+    (i&&i.img?`<img class="ppimg" src="${esc(i.img)}" alt="${esc(p.n)}" onerror="this.remove()">`:'')+
+    (i&&(i.site||i.wiki)?`<div class="links">${i.site?`<a href="${esc(i.site)}" target="_blank" rel="noopener">🌐 Site officiel</a>`:''}${i.wiki?`<a href="${esc(i.wiki)}" target="_blank" rel="noopener">📖 Wikipédia</a>`:''}</div>`:'');
+  return `<div class="pp"><b>${esc(p.n)}</b><div class="meta">${CATS[p.c].e} ${CATS[p.c].l} · visite ≈ ${fmt(p.t)}</div>${media}<p>${esc(p.d)}</p>
   <button class="${s?'rm':''}" onclick="toggle('${p.id}')">${s?'✓ Retirer du trajet':'＋ Ajouter au trajet'}</button></div>`;
 }
 P.forEach(p=>{
-  const m=L.marker(p.ll,{icon:iconFor(p),title:p.n,riseOnHover:true}).bindPopup(()=>popupHtml(p));
+  const m=L.marker(p.ll,{icon:iconFor(p),title:p.n,riseOnHover:true}).bindPopup(()=>popupHtml(p),{minWidth:260,maxWidth:300});
+  m.on('popupopen',async()=>{ if(!(p.id in WIKI)&&!LOADING.has(p.id)){ LOADING.add(p.id); m.setPopupContent(popupHtml(p)); await loadInfo(p); LOADING.delete(p.id); if(m.isPopupOpen()) m.setPopupContent(popupHtml(p)); } });
   markers[p.id]=m;
 });
 function refreshMarkers(){
@@ -307,8 +372,8 @@ function refreshMarkers(){
     const m=markers[p.id];
     m.setIcon(iconFor(p));
     const show = active.has(p.c) || sel.includes(p.id);
-    if(show && !map.hasLayer(m)) m.addTo(map);
-    if(!show && map.hasLayer(m)) map.removeLayer(m);
+    if(show && !cluster.hasLayer(m)) cluster.addLayer(m);
+    if(!show && cluster.hasLayer(m)) cluster.removeLayer(m);
     if(m.isPopupOpen()) m.setPopupContent(popupHtml(p));
   });
 }
@@ -344,8 +409,8 @@ function renderList(){
   document.querySelectorAll('.poi').forEach(el=>el.onclick=e=>{
     const id=el.dataset.id;
     if(e.target.dataset.add){toggle(id);return;}
-    const p=byId[id]; if(!map.hasLayer(markers[id])) markers[id].addTo(map);
-    map.flyTo(p.ll,16,{duration:.8}); markers[id].openPopup();
+    const p=byId[id], mk=markers[id]; if(!cluster.hasLayer(mk)) cluster.addLayer(mk);
+    map.flyTo(p.ll,17,{duration:.8}); map.once('moveend',()=>cluster.zoomToShowLayer(mk,()=>mk.openPopup()));
     if(innerWidth<=820) window.scrollTo(0,0);
   });
 }
